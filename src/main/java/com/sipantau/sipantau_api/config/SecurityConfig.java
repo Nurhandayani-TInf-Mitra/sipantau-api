@@ -64,6 +64,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/test/ortu")
                 .hasRole("OrangTua")
 
+                // Ganti password sendiri
+                .requestMatchers("/api/user/change-password")
+                .authenticated()
+
                 // User hanya untuk Admin
                 .requestMatchers("/api/user/**")
                 .hasRole("Admin")

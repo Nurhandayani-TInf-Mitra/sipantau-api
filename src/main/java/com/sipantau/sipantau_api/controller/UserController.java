@@ -4,9 +4,11 @@ import java.util.List;
 
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.http.ResponseEntity;
 
 import com.sipantau.sipantau_api.entity.User;
 import com.sipantau.sipantau_api.service.UserService;
+import com.sipantau.sipantau_api.dto.ChangePasswordRequest;
 
 @RestController
 @RequestMapping("/api/user")
@@ -30,6 +32,18 @@ public class UserController {
         return userService.saveUser(user);
     }
 
+    @PutMapping("/change-password")
+    @PreAuthorize("isAuthenticated()")
+    public  ResponseEntity<String> changePassword(
+            @RequestBody ChangePasswordRequest request) {
+        
+        userService.changePassword(request);
+
+        return ResponseEntity.ok(
+                "Password berhasil diubah"
+        );
+    }
+    
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('Admin')")
     public User getUserById(@PathVariable Integer id) {
