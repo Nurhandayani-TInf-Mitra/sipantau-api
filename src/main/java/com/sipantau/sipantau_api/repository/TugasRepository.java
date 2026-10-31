@@ -9,5 +9,9 @@ public interface TugasRepository extends JpaRepository<Tugas, Integer> {
 
     List<Tugas> findByGuru_User_Username(String username);
     List<Tugas> findByKelas_IdKelasIn(List<Integer> idKelas);
+    List<Tugas> findByKelas_IdKelasAndMapel_IdMapel(
+        Integer idKelas,
+        Integer idMapel
+    );
 
 }

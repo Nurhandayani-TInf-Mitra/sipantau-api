@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import com.sipantau.sipantau_api.entity.User;
 import com.sipantau.sipantau_api.service.UserService;
 import com.sipantau.sipantau_api.dto.ChangePasswordRequest;
+import com.sipantau.sipantau_api.dto.ResetPasswordRequest;
 
 @RestController
 @RequestMapping("/api/user")
@@ -43,7 +44,7 @@ public class UserController {
                 "Password berhasil diubah"
         );
     }
-    
+
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('Admin')")
     public User getUserById(@PathVariable Integer id) {
@@ -64,4 +65,16 @@ public class UserController {
 
         return userService.updateUser(id, user);
     }
+
+    @PutMapping("/{id}/reset-password")
+    @PreAuthorize("hasRole('Admin')")
+    public  ResponseEntity<String> resetPassword(
+            @PathVariable Integer id,
+            @RequestBody ResetPasswordRequest request) {
+
+        userService.resetPassword(id, request);
+
+        return ResponseEntity.ok(
+                "Password user berhasil di-reset");
+        }
 }

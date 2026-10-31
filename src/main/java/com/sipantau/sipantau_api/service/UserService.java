@@ -11,6 +11,7 @@ import com.sipantau.sipantau_api.repository.UserRepository;
 import com.sipantau.sipantau_api.exception.ResourceNotFoundException;
 import com.sipantau.sipantau_api.exception.BadRequestException;
 import com.sipantau.sipantau_api.dto.ChangePasswordRequest;
+import com.sipantau.sipantau_api.dto.ResetPasswordRequest;
 
 @Service
 public class UserService {
@@ -136,6 +137,37 @@ public class UserService {
         user.setPassword(
                 passwordEncoder.encode(
                     request.getPasswordBaru()
+                )
+        );
+
+        userRepository.save(user);
+    }
+
+    public void resetPassword(
+            Integer id,
+            ResetPasswordRequest request) {
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Data User dengan ID "
+                        + id
+                        + " tidak ditemukan"));
+
+        if (request.getPasswordBaru() == null
+                || request.getPasswordBaru().isBlank()) {
+            throw new BadRequestException(
+                    "Password baru wajib diisi");
+        }
+
+        if (request.getPasswordBaru().length() < 6) {
+
+            throw new BadRequestException(
+                    "Password baru minimal 6 karakter");
+        }
+
+        user.setPassword(
+                passwordEncoder.encode(
+                        request.getPasswordBaru()
                 )
         );
 

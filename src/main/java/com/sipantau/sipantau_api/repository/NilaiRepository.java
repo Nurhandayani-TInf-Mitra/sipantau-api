@@ -8,5 +8,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface NilaiRepository extends JpaRepository<Nilai, Integer> {
     List<Nilai> findBySiswa_OrangTua_User_Username(String username);
     List<Nilai> findByTugas_Guru_User_Username(String username);
+    List<Nilai> findBySiswa_Nis(String nis);
 
 }

@@ -1,20 +1,43 @@
 package com.sipantau.sipantau_api.service;
 
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
+import com.sipantau.sipantau_api.dto.MapelResponse;
+import com.sipantau.sipantau_api.dto.NilaiTugasResponse;
+import com.sipantau.sipantau_api.entity.Jadwal;
 import com.sipantau.sipantau_api.entity.Nilai;
+import com.sipantau.sipantau_api.entity.Siswa;
+import com.sipantau.sipantau_api.entity.Tugas;
+import com.sipantau.sipantau_api.repository.JadwalRepository;
 import com.sipantau.sipantau_api.repository.NilaiRepository;
+import com.sipantau.sipantau_api.repository.SiswaRepository;
+import com.sipantau.sipantau_api.repository.TugasRepository;
 import com.sipantau.sipantau_api.exception.ResourceNotFoundException;
 
 @Service
 public class NilaiService {
 
     private final NilaiRepository nilaiRepository;
+    private final SiswaRepository siswaRepository;
+    private final JadwalRepository jadwalRepository;
+    private final TugasRepository tugasRepository;
 
-    public NilaiService(NilaiRepository nilaiRepository) {
+    public NilaiService(
+            NilaiRepository nilaiRepository,
+            SiswaRepository siswaRepository,
+            JadwalRepository jadwalRepository,
+            TugasRepository tugasRepository) {
+
         this.nilaiRepository = nilaiRepository;
+        this.siswaRepository = siswaRepository;
+        this.jadwalRepository = jadwalRepository;
+        this.tugasRepository = tugasRepository;
     }
 
     public List<Nilai> getAllNilai() {
@@ -29,6 +52,115 @@ public class NilaiService {
         return nilaiRepository.findBySiswa_OrangTua_User_Username(username);
     }
 
+    private Siswa getSiswaMilikOrangTua(String nis, String username) {
+        Siswa siswa = siswaRepository.findById(nis)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Siswa dengan NIS " + nis + " tidak ditemukan"));
+
+        if (siswa.getOrangTua() == null
+                || siswa.getOrangTua().getUser() == null
+                || !username.equals(
+                        siswa.getOrangTua().getUser().getUsername())) {
+            throw new AccessDeniedException(
+                    "Anda tidak berhak mengakses data siswa ini");
+        }
+
+        return siswa;
+    }
+
+    public List<MapelResponse> getMapelSiswa(
+            String nis,
+            String username) {
+
+        Siswa siswa = getSiswaMilikOrangTua(nis, username);
+
+        if (siswa.getKelas() == null) {
+            return List.of();
+        }
+
+        List<Jadwal> jadwalList = jadwalRepository
+                .findByKelas_IdKelas(siswa.getKelas().getIdKelas());
+
+        Map<Integer, MapelResponse> mapelUnik = new LinkedHashMap<>();
+
+        for (Jadwal jadwal : jadwalList) {
+            if (jadwal.getMapel() != null) {
+                Integer idMapel = jadwal.getMapel().getIdMapel();
+
+                mapelUnik.putIfAbsent(
+                        idMapel,
+                        new MapelResponse(
+                                idMapel,
+                                jadwal.getMapel().getNamaMapel()));
+            }
+        }
+
+        return mapelUnik.values().stream()
+                .sorted(Comparator.comparing(
+                        MapelResponse::getNamaMapel,
+                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                .toList();
+    }
+
+    public List<NilaiTugasResponse> getTugasNilaiSiswa(
+            Integer idMapel,
+            String nis,
+            String username) {
+
+        Siswa siswa = getSiswaMilikOrangTua(nis, username);
+
+        if (siswa.getKelas() == null) {
+            return List.of();
+        }
+
+        Integer idKelas = siswa.getKelas().getIdKelas();
+
+        // Pastikan mata pelajaran memang terdaftar
+        // pada jadwal kelas siswa tersebut.
+        boolean mapelTerdaftar = jadwalRepository
+                .findByKelas_IdKelas(idKelas)
+                .stream()
+                .anyMatch(jadwal ->
+                        jadwal.getMapel() != null
+                        && jadwal.getMapel().getIdMapel().equals(idMapel));
+
+        if (!mapelTerdaftar) {
+            throw new ResourceNotFoundException(
+                    "Mata pelajaran tidak ditemukan pada kelas siswa");
+        }
+
+        List<Tugas> tugasList = tugasRepository
+                .findByKelas_IdKelasAndMapel_IdMapel(
+                        idKelas,
+                        idMapel);
+
+        // Ambil nilai milik siswa yang sedang dipilih.
+        List<Nilai> nilaiList = nilaiRepository.findBySiswa_Nis(nis);
+
+        Map<Integer, Integer> nilaiPerTugas = new LinkedHashMap<>();
+
+        for (Nilai nilai : nilaiList) {
+            if (nilai.getTugas() != null
+                    && nilai.getNilai() != null) {
+                nilaiPerTugas.put(
+                        nilai.getTugas().getIdTugas(),
+                        nilai.getNilai());
+            }
+        }
+
+        return tugasList.stream()
+                .sorted(Comparator.comparing(
+                        Tugas::getDeadline,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(tugas -> new NilaiTugasResponse(
+                        tugas.getIdTugas(),
+                        tugas.getJudulTugas(),
+                        tugas.getDeskripsi(),
+                        tugas.getDeadline(),
+                        nilaiPerTugas.get(tugas.getIdTugas())))
+                .toList();
+    }
+
     public boolean isNilaiMilikGuru(Integer id, String username) {
         Nilai nilai = nilaiRepository.findById(id).orElse(null);
 
@@ -40,10 +172,7 @@ public class NilaiService {
         }
 
         return username.equals(
-                nilai.getTugas()
-                        .getGuru()
-                        .getUser()
-                        .getUsername());
+                nilai.getTugas().getGuru().getUser().getUsername());
     }
 
     public boolean isNilaiAnak(Integer id, String username) {
@@ -57,10 +186,7 @@ public class NilaiService {
         }
 
         return username.equals(
-                nilai.getSiswa()
-                        .getOrangTua()
-                        .getUser()
-                        .getUsername());
+                nilai.getSiswa().getOrangTua().getUser().getUsername());
     }
 
     public Nilai saveNilai(Nilai nilai) {
@@ -70,17 +196,13 @@ public class NilaiService {
     public Nilai getNilaiById(Integer id) {
         return nilaiRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Data Nilai dengan ID "
-                        + id
-                        + " tidak ditemukan"));
+                        "Data Nilai dengan ID " + id + " tidak ditemukan"));
     }
 
     public void deleteNilai(Integer id) {
         if (!nilaiRepository.existsById(id)) {
             throw new ResourceNotFoundException(
-                    "Data Nilai dengan ID "
-                    + id
-                    + " tidak ditemukan");
+                    "Data Nilai dengan ID " + id + " tidak ditemukan");
         }
 
         nilaiRepository.deleteById(id);
@@ -89,9 +211,7 @@ public class NilaiService {
     public Nilai updateNilai(Integer id, Nilai nilaiBaru) {
         Nilai nilai = nilaiRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Data Nilai dengan ID "
-                        + id
-                        + " tidak ditemukan"));
+                        "Data Nilai dengan ID " + id + " tidak ditemukan"));
 
         nilai.setTugas(nilaiBaru.getTugas());
         nilai.setSiswa(nilaiBaru.getSiswa());

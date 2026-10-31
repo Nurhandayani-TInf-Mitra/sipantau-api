@@ -9,6 +9,8 @@ import org.springframework.security.access.AccessDeniedException;
 
 import com.sipantau.sipantau_api.entity.Nilai;
 import com.sipantau.sipantau_api.service.NilaiService;
+import com.sipantau.sipantau_api.dto.MapelResponse;
+import com.sipantau.sipantau_api.dto.NilaiTugasResponse;
 
 @RestController
 @RequestMapping("/api/nilai")
@@ -18,6 +20,30 @@ public class NilaiController {
 
     public NilaiController(NilaiService nilaiService) {
         this.nilaiService = nilaiService;
+    }
+
+    @GetMapping("/mapel/{nis}")
+    @PreAuthorize("hasRole('OrangTua')")
+    public List<MapelResponse> getMapelSiswa(
+            @PathVariable String nis,
+            Authentication authentication) {
+
+        return nilaiService.getMapelSiswa(
+            nis,
+            authentication.getName());
+    }
+
+    @GetMapping("/mapel/{idMapel}/siswa/{nis}")
+    @PreAuthorize("hasRole('OrangTua')")
+    public List<NilaiTugasResponse> getTugasNilaiSiswa(
+            @PathVariable Integer idMapel,
+            @PathVariable String nis,
+            Authentication authentication) {
+
+        return nilaiService.getTugasNilaiSiswa(
+            idMapel,
+            nis,
+            authentication.getName());
     }
 
     @GetMapping
