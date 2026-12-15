@@ -23,27 +23,33 @@ public class NilaiController {
     }
 
     @GetMapping("/mapel/{nis}")
-    @PreAuthorize("hasRole('OrangTua')")
+    @PreAuthorize("hasAnyRole('Admin', 'Guru', 'OrangTua')")
     public List<MapelResponse> getMapelSiswa(
             @PathVariable String nis,
             Authentication authentication) {
 
+        String role = getRole(authentication);
+
         return nilaiService.getMapelSiswa(
             nis,
-            authentication.getName());
+            authentication.getName(),
+            role);
     }
 
     @GetMapping("/mapel/{idMapel}/siswa/{nis}")
-    @PreAuthorize("hasRole('OrangTua')")
+    @PreAuthorize("hasAnyRole('Admin', 'Guru', 'OrangTua')")
     public List<NilaiTugasResponse> getTugasNilaiSiswa(
             @PathVariable Integer idMapel,
             @PathVariable String nis,
             Authentication authentication) {
 
+        String role = getRole(authentication);
+
         return nilaiService.getTugasNilaiSiswa(
             idMapel,
             nis,
-            authentication.getName());
+            authentication.getName(),
+            role);
     }
 
     @GetMapping
@@ -129,5 +135,15 @@ public class NilaiController {
 
         throw new AccessDeniedException(
                 "Anda tidak berhak mengubah data ini");
+    }
+
+    private String getRole(Authentication authentication) {
+        return authentication.getAuthorities()
+            .stream()
+            .map(authority -> authority.getAuthority())
+            .filter(authority -> authority.startsWith("ROLE_"))
+            .map(authority -> authority.substring(5))
+            .findFirst()
+            .orElse("");
     }
 }

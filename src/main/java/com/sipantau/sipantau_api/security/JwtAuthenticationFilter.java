@@ -14,8 +14,14 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;
@@ -76,8 +82,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         } catch (Exception e) {
 
-            // Jika token tidak valid, rusak, atau gagal diproses,
-            // hapus authentication dari SecurityContext.
+            logger.error(
+                "Gagal memvalidasi JWT pada endpoint {}: {}",
+                request.getRequestURI(),
+                e.getMessage(),
+                e
+            );
+
             SecurityContextHolder.clearContext();
         }
 

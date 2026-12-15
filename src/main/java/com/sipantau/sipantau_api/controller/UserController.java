@@ -8,13 +8,16 @@ import org.springframework.http.ResponseEntity;
 
 import com.sipantau.sipantau_api.entity.User;
 import com.sipantau.sipantau_api.service.UserService;
+
+import com.sipantau.sipantau_api.dto.CreateUserRequest;
+import com.sipantau.sipantau_api.dto.UpdateUserRequest;
 import com.sipantau.sipantau_api.dto.ChangePasswordRequest;
 import com.sipantau.sipantau_api.dto.ResetPasswordRequest;
 
 @RestController
 @RequestMapping("/api/user")
 public class UserController {
-    
+
     private final UserService userService;
 
     public UserController(UserService userService) {
@@ -29,20 +32,21 @@ public class UserController {
 
     @PostMapping
     @PreAuthorize("hasRole('Admin')")
-    public User createUser(@RequestBody User user) {
-        return userService.saveUser(user);
+    public User createUser(
+            @RequestBody CreateUserRequest request) {
+
+        return userService.saveUser(request);
     }
 
     @PutMapping("/change-password")
     @PreAuthorize("isAuthenticated()")
-    public  ResponseEntity<String> changePassword(
+    public ResponseEntity<String> changePassword(
             @RequestBody ChangePasswordRequest request) {
-        
+
         userService.changePassword(request);
 
         return ResponseEntity.ok(
-                "Password berhasil diubah"
-        );
+                "Password berhasil diubah");
     }
 
     @GetMapping("/{id}")
@@ -53,22 +57,27 @@ public class UserController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('Admin')")
-    public void deleteUser(@PathVariable Integer id) {
+    public ResponseEntity<String> deleteUser(
+            @PathVariable Integer id) {
+
         userService.deleteUser(id);
+
+        return ResponseEntity.ok(
+                "Data pengguna berhasil dihapus");
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('Admin')")
     public User updateUser(
             @PathVariable Integer id,
-            @RequestBody User user) {
+            @RequestBody UpdateUserRequest request) {
 
-        return userService.updateUser(id, user);
+        return userService.updateUser(id, request);
     }
 
     @PutMapping("/{id}/reset-password")
     @PreAuthorize("hasRole('Admin')")
-    public  ResponseEntity<String> resetPassword(
+    public ResponseEntity<String> resetPassword(
             @PathVariable Integer id,
             @RequestBody ResetPasswordRequest request) {
 
@@ -76,5 +85,5 @@ public class UserController {
 
         return ResponseEntity.ok(
                 "Password user berhasil di-reset");
-        }
+    }
 }
